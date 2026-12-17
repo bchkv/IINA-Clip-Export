@@ -73,36 +73,13 @@
   </div>
 </div>
 
-<!--
 <div class="section">
-  <fieldset>
-    <legend>Export Type (template)</legend>
-
-    <div class="row">
-      <input type="radio" name="exportMode" id="mode_streamcopy" value="streamcopy">
-      <div>
-        <label for="mode_streamcopy"><strong>Fast (no re-encoding)</strong></label>
-        <div class="hint">
-          Instant export. Keeps the original video format.<br>
-          May cut slightly off keyframes.
-        </div>
-      </div>
-    </div>
-
-    <div class="row">
-      <input type="radio" name="exportMode" id="mode_mp4" value="mp4">
-      <div>
-        <label for="mode_mp4"><strong>High Compatibility (MP4)</strong></label>
-        <div class="hint">
-          Re-encodes the clip to MP4.<br>
-          More accurate and widely compatible.
-        </div>
-      </div>
-    </div>
-
-  </fieldset>
+  <label class="row" style="align-items:center">
+    <input type="checkbox" data-type="bool" data-pref-key="compressClips" id="compressClips" aria-describedby="compressionHint">
+    <span>Compress exported clips (up to 480p MP4)</span>
+  </label>
+  <div class="suboption hint" id="compressionHint">Creates a smaller file during export. Longer clips take more time to encode.</div>
 </div>
--->
 
 <div class="section" id="folderOptions">
   <label class="row" style="align-items:center">
