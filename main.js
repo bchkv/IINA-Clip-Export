@@ -212,20 +212,15 @@ input.onKeyDown("Alt+s", async () => {
 
   exporting = true;
   let tempDir = "";
-  let outPath = "";
-  let copied = false;
+  let tempPath = "";
+  let keepTemp = false;
   try {
     const copyToClipboard = await prefBool("copyToClipboard", true);
     const clipboardOnly = copyToClipboard && await prefBool("clipboardOnly", false);
+    const compressClips = await prefBool("compressClips", false);
 
     let outDir = sourceDir;
-    if (clipboardOnly) {
-      const { status, stdout, stderr } = await utils.exec("/usr/bin/mktemp", [
-        "-d", "/tmp/iina-clip-export.XXXXXXXX",
-      ]);
-      if (status !== 0 || !stdout?.trim()) throw new Error(stderr || "Could not create a temporary folder");
-      tempDir = outDir = stdout.trim();
-    } else {
+    if (!clipboardOnly) {
       if (await prefBool("useCustomDir", false)) {
         const customDir = await prefStr("customDir", "");
         try {
@@ -236,27 +231,48 @@ input.onKeyDown("Alt+s", async () => {
       }
       await ensureDirExists(outDir);
     }
-    outPath = `${outDir}/${base}_${formatHMS(start)}_to_${formatHMS(end)}.${inputExt}`;
 
-    // ✅ stream copy only
-    const args = [
-      "-y",
-      "-ss", String(start),
-      "-to", String(end),
-      "-i", inputPath,
-      "-c", "copy",
-      outPath,
+    if (clipboardOnly || compressClips) {
+      // Stage saved clips on the same filesystem so publishing the finished file is atomic.
+      const template = clipboardOnly ? "/tmp/iina-clip-export.XXXXXXXX" : `${outDir}/.clip-export.XXXXXXXX`;
+      const { status, stdout, stderr } = await utils.exec("/usr/bin/mktemp", ["-d", template]);
+      if (status !== 0 || !stdout?.trim()) throw new Error(stderr || "Could not create a temporary folder");
+      tempDir = stdout.trim();
+    }
+
+    const ext = compressClips ? "mp4" : inputExt;
+    const outputName = `${base}_${formatHMS(start)}_to_${formatHMS(end)}.${ext}`;
+    const outPath = `${clipboardOnly ? tempDir : outDir}/${outputName}`;
+    if (tempDir) tempPath = `${tempDir}/${outputName}`;
+
+    const args = compressClips ? [
+      "-nostdin", "-y",
+      "-ss", String(start), "-i", inputPath, "-t", String(end - start),
+      "-map", "0:V:0", "-map", "0:a:0?",
+      "-vf", "scale=w='max(2,round(dar*min(480,ih)/2)*2)':h='max(2,trunc(min(480,ih)/2)*2)',setsar=1",
+      "-c:v", "libx264", "-preset", "fast", "-crf", "28", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "64k", "-ac", "1",
+      "-movflags", "+faststart",
+      tempPath,
+    ] : [
+      "-y", "-ss", String(start), "-to", String(end), "-i", inputPath,
+      "-c", "copy", outPath,
     ];
 
-    notify("Exporting (fast)", "", false, 2000);
+    notify(compressClips ? "Compressing clip" : "Exporting (fast)", "", false, 2000);
 
     const { status, stderr } = await utils.exec(ffmpeg, args);
 
     if (status === 0) {
+      if (compressClips && !clipboardOnly) {
+        const move = await utils.exec("/bin/mv", ["-f", tempPath, outPath]);
+        if (move.status !== 0) throw new Error(move.stderr || "Could not save the compressed clip");
+      }
+
       if (copyToClipboard) {
         try {
           await copyFileToClipboard(outPath);
-          copied = true;
+          keepTemp = clipboardOnly;
           notify(clipboardOnly ? "Copied to clipboard" : "Saved & copied", clipboardOnly ? "" : outPath, false, 5200);
         } catch (error) {
           notify(clipboardOnly ? "Copy failed" : "Saved, but copy failed",
@@ -272,9 +288,9 @@ input.onKeyDown("Alt+s", async () => {
     notify("Execution error", String(e), true, 6500);
   } finally {
     // The pasteboard holds a file URL, so successful copies must survive for pasting.
-    if (tempDir && !copied) {
+    if (tempDir && !keepTemp) {
       try {
-        if (outPath) await utils.exec("/bin/rm", ["-f", outPath]);
+        if (tempPath) await utils.exec("/bin/rm", ["-f", tempPath]);
         await utils.exec("/bin/rmdir", [tempDir]);
       } catch (_) {}
     }

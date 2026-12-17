@@ -1,6 +1,6 @@
 {
   "name": "Clip Export",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "identifier": "com.bchkv.clip-export",
   "author": {
     "name": "Daniil Bochkovoy",
@@ -16,9 +16,10 @@
   "preferenceDefaults": {
     "copyToClipboard": true,
     "clipboardOnly": false,
+    "compressClips": false,
     "useCustomDir": false,
     "customDir": ""
   },
   "ghRepo": "bchkv/IINA-Trim-Plugin",
-  "ghVersion": 6
+  "ghVersion": 7
 }
